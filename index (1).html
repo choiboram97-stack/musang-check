@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>무상 표기 결제건 추출</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔎</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#F3F5F8; --surface:#FFFFFF; --ink:#18212E; --muted:#5B6878; --line:#D9DFE7;
+  --blue:#1D4ED8; --blue-ink:#FFFFFF; --mark:#FFE07A; --mark-ink:#18212E; --warn:#B42318;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#11161D; --surface:#1A212B; --ink:#E6EAF0; --muted:#98A3B3; --line:#2C3542;
+    --blue:#5B8CFF; --blue-ink:#0D1320; --mark:#7A6420; --mark-ink:#FFF4CC; --warn:#FF8A7A;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11161D; --surface:#1A212B; --ink:#E6EAF0; --muted:#98A3B3; --line:#2C3542;
+  --blue:#5B8CFF; --blue-ink:#0D1320; --mark:#7A6420; --mark-ink:#FFF4CC; --warn:#FF8A7A;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  font-size:15px;line-height:1.55}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 48px}
+h1{font-size:1.6rem;font-weight:700;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 22px}
+.drop{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--surface);
+  border:2px dashed var(--line);border-radius:10px;padding:22px 20px;cursor:pointer}
+.drop.over{border-color:var(--blue)}
+.drop strong{font-size:1.05rem}
+.drop span{color:var(--muted)}
+.btn{font:inherit;font-weight:500;border:0;border-radius:8px;padding:9px 16px;cursor:pointer;
+  background:var(--blue);color:var(--blue-ink)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.drop:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.cfg{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;margin:16px 0 0}
+.cfg label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
+.cfg input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);
+  border-radius:6px;padding:6px 10px;width:110px}
+.cfg .hint{font-size:.8rem;color:var(--muted)}
+.status{margin:22px 0 10px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.count{font-size:2.4rem;font-weight:700;line-height:1;color:var(--warn)}
+.status p{margin:0;color:var(--muted)}
+.status .actions{margin-left:auto;display:flex;gap:8px}
+.err{color:var(--warn);margin:14px 0 0}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:900px;font-size:.9rem}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{position:sticky;top:0;background:var(--surface);font-weight:500;color:var(--muted);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+td.nw{white-space:nowrap}
+mark{background:var(--mark);color:var(--mark-ink);padding:0 2px;border-radius:2px}
+.snip{margin:0 0 2px}
+details summary{cursor:pointer;color:var(--blue);font-size:.82rem}
+details pre{white-space:pre-wrap;font:inherit;font-size:.84rem;margin:6px 0 0;color:var(--muted);max-width:60ch}
+.centers{margin:16px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.centers .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.centers .top strong{font-weight:500;margin-right:auto}
+.centers .top .btn{padding:5px 12px;font-size:.85rem}
+.clist{display:flex;flex-wrap:wrap;gap:6px 18px}
+.clist label{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:.9rem;white-space:nowrap}
+.clist input{width:16px;height:16px;accent-color:var(--blue);margin:0}
+.clist .n{color:var(--muted)}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>무상 표기 결제건 추출</h1>
+  <p class="sub">로우데이터를 올리면 메모에 ‘무상’이 적혀 있는데 결제금액이 0보다 큰 건만 골라냅니다. 파일은 브라우저 안에서만 읽습니다.</p>
+
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="엑셀 파일 선택">
+    <button class="btn" type="button" id="pick">파일 선택</button>
+    <div><strong id="fname">엑셀 파일을 끌어다 놓거나 선택하세요</strong><br><span>.xlsx · .xls · .csv</span></div>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+  </div>
+
+  <div class="cfg">
+    <label>메모 열<input id="cMemo" value="AN"></label>
+    <label>결제금액 열<input id="cAmt" value="BS"></label>
+    <label>찾을 문구<input id="cKey" value="무상"></label>
+    <span class="hint" id="colInfo"></span>
+  </div>
+
+  <div class="centers" id="centerWrap" hidden>
+    <div class="top">
+      <strong id="centerTitle">센터</strong>
+      <button class="btn ghost" type="button" id="cAll">전체 선택</button>
+      <button class="btn ghost" type="button" id="cNone">전체 해제</button>
+    </div>
+    <div class="clist" id="clist"></div>
+  </div>
+
+  <p class="err" id="err" hidden></p>
+
+  <div id="result" hidden>
+    <div class="status">
+      <span class="count" id="count">0</span>
+      <p id="summary"></p>
+      <div class="actions">
+        <button class="btn" type="button" id="dl">엑셀로 저장</button>
+      </div>
+    </div>
+    <div class="tbl"><table>
+      <thead><tr id="head"></tr></thead>
+      <tbody id="body"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  let aoa = null, fileBase = "추출", hits = [], view = [], excluded = new Set(), centerCol = -1;
+
+  function colIdx(letter){
+    const s = String(letter||"").trim().toUpperCase();
+    if(!/^[A-Z]{1,3}$/.test(s)) return -1;
+    let n = 0; for(const ch of s) n = n*26 + (ch.charCodeAt(0)-64);
+    return n-1;
+  }
+  function toNum(v){
+    if(typeof v === "number") return v;
+    if(v == null) return 0;
+    const n = Number(String(v).replace(/[^0-9.\-]/g,""));
+    return isFinite(n) ? n : 0;
+  }
+  function clean(t){
+    return String(t==null?"":t).replace(/<br\s*\/?>/gi,"\n").replace(/\r/g,"");
+  }
+  function findCol(header, names){
+    for(const nm of names){ const i = header.findIndex(h => String(h||"").trim() === nm); if(i>=0) return i; }
+    return -1;
+  }
+
+  function centerOf(h){ return String(h.row[centerCol] || "(미지정)"); }
+  function rerender(){ if(aoa) render(aoa[0], aoa.length-1, centerCol); }
+  function setAll(on){
+    $("clist").querySelectorAll("input").forEach(cb => { cb.checked = on; on ? excluded.delete(cb.value) : excluded.add(cb.value); });
+    rerender();
+  }
+
+  function run(){
+    $("err").hidden = true;
+    if(!aoa) return;
+    const header = aoa[0] || [];
+    const mi = colIdx($("cMemo").value), ai = colIdx($("cAmt").value), key = $("cKey").value.trim();
+    if(mi<0 || ai<0){ showErr("열 문자를 확인하세요. 예: AN, BS"); return; }
+    if(!key){ showErr("찾을 문구를 입력하세요."); return; }
+    $("colInfo").textContent = `메모 열: ${header[mi] ?? "(빈 제목)"} · 금액 열: ${header[ai] ?? "(빈 제목)"}`;
+
+    hits = [];
+    for(let r=1;r<aoa.length;r++){
+      const row = aoa[r]; if(!row) continue;
+      const memo = clean(row[mi]);
+      const amt = toNum(row[ai]);
+      if(amt > 0 && memo.includes(key)) hits.push({row, memo, amt});
+    }
+    const total = aoa.length - 1;
+
+    const ci = findCol(header,["센터명"]);
+    centerCol = ci;
+    const list = $("clist"); list.textContent = "";
+    if(ci>=0 && hits.length){
+      const counts = {};
+      hits.forEach(h => { const c = centerOf(h); counts[c]=(counts[c]||0)+1; });
+      Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b,"ko")).forEach(c=>{
+        const lb = document.createElement("label");
+        const cb = document.createElement("input"); cb.type = "checkbox"; cb.value = c; cb.checked = !excluded.has(c);
+        cb.addEventListener("change", () => { cb.checked ? excluded.delete(c) : excluded.add(c); rerender(); });
+        const nm = document.createElement("span"); nm.textContent = c;
+        const n = document.createElement("span"); n.className = "n"; n.textContent = `(${counts[c]})`;
+        lb.append(cb, nm, n); list.appendChild(lb);
+      });
+      $("centerWrap").hidden = false;
+    } else $("centerWrap").hidden = true;
+
+    render(header, total, ci);
+  }
+
+  function render(header, total, ci){
+    view = ci>=0 ? hits.filter(h => !excluded.has(centerOf(h))) : hits;
+    const totalC = $("clist").querySelectorAll("input").length;
+    $("centerTitle").textContent = `센터 ${totalC - $("clist").querySelectorAll("input:not(:checked)").length}/${totalC}곳 선택`;
+    $("count").textContent = view.length.toLocaleString("ko-KR");
+    const sum = view.reduce((s,h)=>s+h.amt,0);
+    $("summary").textContent = `건 · 전체 ${total.toLocaleString("ko-KR")}건 중 · 결제금액 합계 ${sum.toLocaleString("ko-KR")}원`;
+    $("dl").disabled = view.length === 0;
+
+    const infoNames = [["P.O번호"],["제품군"],["센터명"],["접수일시"],["테크니션"],["유/무상"]];
+    const cols = infoNames.map(n => ({name:n[0], i:findCol(header,n)})).filter(c=>c.i>=0);
+    const headRow = $("head"); headRow.textContent = "";
+    [...cols.map(c=>c.name),"결제금액","‘"+$("cKey").value.trim()+"’ 포함 문구"].forEach(t=>{
+      const th = document.createElement("th"); th.textContent = t; headRow.appendChild(th);
+    });
+
+    const body = $("body"); body.textContent = "";
+    if(view.length === 0){
+      const tr = document.createElement("tr"), td = document.createElement("td");
+      td.colSpan = cols.length + 2; td.className = "empty";
+      td.textContent = hits.length ? "센터를 하나 이상 선택하세요." : "조건에 맞는 건이 없습니다.";
+      tr.appendChild(td); body.appendChild(tr);
+    }
+    const key = $("cKey").value.trim();
+    const frag = document.createDocumentFragment();
+    view.forEach(h=>{
+      const tr = document.createElement("tr");
+      cols.forEach(c=>{
+        const td = document.createElement("td"); td.className = "nw";
+        let v = h.row[c.i]; if(v instanceof Date) v = v.toLocaleString("ko-KR");
+        td.textContent = v==null ? "" : String(v); tr.appendChild(td);
+      });
+      const ta = document.createElement("td"); ta.className = "num";
+      ta.textContent = h.amt.toLocaleString("ko-KR"); tr.appendChild(ta);
+
+      const tm = document.createElement("td");
+      const lines = h.memo.split("\n").map(s=>s.trim()).filter(s=>s.includes(key)).slice(0,3);
+      lines.forEach(line=>{
+        const p = document.createElement("p"); p.className = "snip";
+        const parts = line.split(key);
+        parts.forEach((part,k)=>{
+          p.appendChild(document.createTextNode(part));
+          if(k<parts.length-1){ const m = document.createElement("mark"); m.textContent = key; p.appendChild(m); }
+        });
+        tm.appendChild(p);
+      });
+      const d = document.createElement("details"), s = document.createElement("summary"), pre = document.createElement("pre");
+      s.textContent = "메모 전체 보기"; pre.textContent = h.memo.replace(/\n{2,}/g,"\n").trim();
+      d.appendChild(s); d.appendChild(pre); tm.appendChild(d);
+      tr.appendChild(tm);
+      frag.appendChild(tr);
+    });
+    body.appendChild(frag);
+    $("result").hidden = false;
+  }
+
+  function showErr(msg){ $("err").textContent = msg; $("err").hidden = false; }
+
+  async function load(file){
+    if(!file) return;
+    $("fname").textContent = file.name + " 읽는 중…";
+    fileBase = file.name.replace(/\.[^.]+$/,"");
+    try{
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf,{type:"array",cellDates:true});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      aoa = XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+      $("fname").textContent = `${file.name} · ${(aoa.length-1).toLocaleString("ko-KR")}행`;
+      excluded = new Set();
+      run();
+    }catch(e){
+      aoa = null; $("result").hidden = true;
+      $("fname").textContent = "엑셀 파일을 끌어다 놓거나 선택하세요";
+      showErr("파일을 읽지 못했습니다. .xlsx 파일인지 확인하고 다시 올려 주세요.");
+    }
+  }
+
+  async function save(){
+    if(!aoa || view.length===0) return;
+    const out = [aoa[0], ...view.map(h=>h.row)];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(out), "무상_결제건");
+    const filename = `${fileBase}_무상결제건.xlsx`;
+    const data = new Uint8Array(XLSX.write(wb,{bookType:"xlsx",type:"array"}));
+    try{ XLSX.writeFile(wb, filename); }catch(e){ showErr("저장하지 못했습니다. 다시 시도해 주세요."); }
+  }
+
+  const drop = $("drop");
+  drop.addEventListener("click", e => { if(e.target.id !== "file") $("file").click(); });
+  drop.addEventListener("keydown", e => { if(e.key==="Enter"||e.key===" "){ e.preventDefault(); $("file").click(); }});
+  $("pick").addEventListener("click", e => { e.stopPropagation(); $("file").click(); });
+  $("file").addEventListener("change", e => { load(e.target.files[0]); e.target.value = ""; });
+  ["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("over");}));
+  ["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("over");}));
+  drop.addEventListener("drop", e => load(e.dataTransfer.files[0]));
+  ["cMemo","cAmt","cKey"].forEach(id => $(id).addEventListener("change", run));
+  $("cAll").addEventListener("click", () => setAll(true));
+  $("cNone").addEventListener("click", () => setAll(false));
+  $("dl").addEventListener("click", save);
+})();
+</script>
+</body>
+</html>
