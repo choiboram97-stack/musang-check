@@ -12,7 +12,7 @@
 <style>
 :root{
   --bg:#F3F5F8; --surface:#FFFFFF; --ink:#18212E; --muted:#5B6878; --line:#D9DFE7;
-  --blue:#1D4ED8; --blue-ink:#FFFFFF; --mark:#FFE07A; --mark-ink:#18212E; --warn:#B42318;
+  --blue:#1D4ED8; --blue-ink:#FFFFFF; --chip-on:#EEF3FF; --mark:#FFE07A; --mark-ink:#18212E; --warn:#B42318;
   color-scheme:light;
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
@@ -20,13 +20,13 @@
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
     --bg:#11161D; --surface:#1A212B; --ink:#E6EAF0; --muted:#98A3B3; --line:#2C3542;
-    --blue:#5B8CFF; --blue-ink:#0D1320; --mark:#7A6420; --mark-ink:#FFF4CC; --warn:#FF8A7A;
+    --blue:#5B8CFF; --blue-ink:#0D1320; --chip-on:#1C2945; --mark:#7A6420; --mark-ink:#FFF4CC; --warn:#FF8A7A;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#11161D; --surface:#1A212B; --ink:#E6EAF0; --muted:#98A3B3; --line:#2C3542;
-  --blue:#5B8CFF; --blue-ink:#0D1320; --mark:#7A6420; --mark-ink:#FFF4CC; --warn:#FF8A7A;
+  --blue:#5B8CFF; --blue-ink:#0D1320; --chip-on:#1C2945; --mark:#7A6420; --mark-ink:#FFF4CC; --warn:#FF8A7A;
   color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:inherit}
@@ -72,10 +72,24 @@ details pre{white-space:pre-wrap;font:inherit;font-size:.84rem;margin:6px 0 0;co
 .centers .top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
 .centers .top strong{font-weight:500;margin-right:auto}
 .centers .top .btn{padding:5px 12px;font-size:.85rem}
-.clist{display:flex;flex-wrap:wrap;gap:6px 18px}
-.clist label{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:.9rem;white-space:nowrap}
-.clist input{width:16px;height:16px;accent-color:var(--blue);margin:0}
-.clist .n{color:var(--muted)}
+.clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:8px}
+.clist label{position:relative;display:flex;align-items:center;gap:9px;padding:8px 10px 8px 12px;
+  border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:.9rem;
+  color:var(--muted);transition:background .15s,border-color .15s,color .15s;user-select:none}
+.clist label:hover,.clist label:has(input:checked):hover{border-color:var(--blue)}
+.clist input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.clist .box{flex:none;width:16px;height:16px;border:1.5px solid var(--line);border-radius:4px;
+  display:grid;place-items:center;background:var(--surface);transition:background .15s,border-color .15s}
+.clist .box svg{width:11px;height:11px;opacity:0}
+.clist .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clist .n{flex:none;font-size:.78rem;font-weight:500;font-variant-numeric:tabular-nums;
+  min-width:24px;text-align:center;padding:1px 7px;border-radius:999px;background:var(--line);color:var(--muted)}
+.clist label:has(input:checked){background:var(--chip-on);border-color:color-mix(in srgb,var(--blue) 30%,var(--line));color:var(--ink)}
+.clist label:has(input:checked) .box{background:var(--blue);border-color:var(--blue)}
+.clist label:has(input:checked) .box svg{opacity:1}
+.clist label:has(input:checked) .n{background:var(--blue);color:var(--blue-ink)}
+.clist label:has(input:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.clist label,.clist .box{transition:none}}
 .empty{padding:28px;text-align:center;color:var(--muted)}
 [hidden]{display:none!important}
 </style>
@@ -184,9 +198,11 @@ details pre{white-space:pre-wrap;font:inherit;font-size:.84rem;margin:6px 0 0;co
         const lb = document.createElement("label");
         const cb = document.createElement("input"); cb.type = "checkbox"; cb.value = c; cb.checked = !excluded.has(c);
         cb.addEventListener("change", () => { cb.checked ? excluded.delete(c) : excluded.add(c); rerender(); });
-        const nm = document.createElement("span"); nm.textContent = c;
-        const n = document.createElement("span"); n.className = "n"; n.textContent = `(${counts[c]})`;
-        lb.append(cb, nm, n); list.appendChild(lb);
+        const box = document.createElement("span"); box.className = "box";
+        box.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="var(--blue-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = c; nm.title = c;
+        const n = document.createElement("span"); n.className = "n"; n.textContent = counts[c];
+        lb.append(cb, box, nm, n); list.appendChild(lb);
       });
       $("centerWrap").hidden = false;
     } else $("centerWrap").hidden = true;
