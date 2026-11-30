@@ -219,8 +219,9 @@ details pre{white-space:pre-wrap;font:inherit;font-size:.84rem;margin:6px 0 0;co
     $("summary").textContent = `건 · 전체 ${total.toLocaleString("ko-KR")}건 중 · 결제금액 합계 ${sum.toLocaleString("ko-KR")}원`;
     $("dl").disabled = view.length === 0;
 
-    const infoNames = [["P.O번호"],["제품군"],["센터명"],["접수일시"],["테크니션"],["유/무상"]];
-    const cols = infoNames.map(n => ({name:n[0], i:findCol(header,n)})).filter(c=>c.i>=0);
+    // [표시 이름, 원본 열 제목]
+    const infoNames = [["P.O번호","P.O번호"],["제품군","제품군"],["센터명","센터명"],["접수일시","접수일시"],["테크니션","수리생성자"],["유/무상","유/무상"]];
+    const cols = infoNames.map(n => ({name:n[0], i:findCol(header,[n[1]])})).filter(c=>c.i>=0);
     const headRow = $("head"); headRow.textContent = "";
     [...cols.map(c=>c.name),"결제금액","‘"+$("cKey").value.trim()+"’ 포함 문구"].forEach(t=>{
       const th = document.createElement("th"); th.textContent = t; headRow.appendChild(th);
